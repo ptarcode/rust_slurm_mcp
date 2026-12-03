@@ -183,6 +183,7 @@ Configure the token through the environment variable:
 
 ```env
 MCP_SERVER_TOKEN=your_secure_mcp_token
+MCP_ALLOWED_HOSTS=localhost,127.0.0.1,SEU_IP_PUBLICO:8000,seu-dominio.com
 ```
 
 This mechanism restricts access to the MCP endpoint to clients possessing the configured token.
