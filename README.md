@@ -8,7 +8,7 @@ Rust Slurm MCP is an MCP server developed in Rust that connects AI assistants an
 
 Through the Slurm REST API (`slurmrestd`), the project provides a standardized interface for AI applications to interact with cluster information, monitor workloads, and understand computing resources.
 
-The goal is to make HPC infrastructure more accessible through natural language interfaces, enabling AI assistants to retrieve and interpret information about jobs, nodes, partitions, and cluster resources.
+The goal is to make HPC infrastructure more accessible through natural language interfaces, enabling AI assistants to retrieve and interpret information about jobs, nodes, partitions, licenses, and cluster health.
 
 ---
 
@@ -20,47 +20,62 @@ Rust Slurm MCP introduces a bridge between traditional HPC administration and AI
 
 By implementing the Model Context Protocol (MCP), the server allows compatible AI applications to communicate with Slurm through structured tools rather than executing shell commands directly on the cluster.
 
+The server supports two communication transports:
+
+- **STDIO:** Local communication between an AI application and the MCP server.
+- **Streamable HTTP:** Remote communication through an HTTP endpoint, allowing multiple AI applications to connect to a centralized MCP server.
+
 ### How it works
 
 ```text
-+---------------------------+
-|       AI Assistant        |
-|                           |
-|  Claude / MCP Compatible  |
-|       Applications        |
-+-------------+-------------+
-              |
-              | MCP Protocol
-              |
-+-------------v-------------+
-|      Rust Slurm MCP       |
-|                           |
-|     MCP Server (Rust)     |
-|                           |
-|  +---------------------+  |
-|  |    MCP Tools        |  |
-|  +---------------------+  |
-|  |    Slurm Client     |  |
-|  +---------------------+  |
-+-------------+-------------+
-              |
-              | HTTP / REST API
-              |
-+-------------v-------------+
-|       slurmrestd          |
-|                           |
-|    Slurm REST API         |
-+-------------+-------------+
-              |
-+-------------v-------------+
-|       HPC Cluster         |
-|                           |
-|  +---------+ +---------+  |
-|  | Nodes   | | Jobs    |  |
-|  +---------+ +---------+  |
-|  |Partitions| |Resources| |
-|  +---------+ +---------+  |
-+---------------------------+
++-----------------------------+
+|        AI Applications      |
+|                             |
+| Claude / DeepSeek / Agents  |
++--------------+--------------+
+               |
+               | MCP Protocol
+               |
+       +-------+-------+
+       |               |
+       v               v
++-------------+  +------------------+
+|    STDIO    |  |  Streamable HTTP |
+|   Local     |  |     Remote       |
++------+------+  +--------+---------+
+       |                  |
+       +--------+---------+
+                |
+                v
++-----------------------------+
+|       Rust Slurm MCP        |
+|                             |
+|       MCP Server (Rust)     |
+|                             |
+|  +-----------------------+  |
+|  |      MCP Tools        |  |
+|  +-----------------------+  |
+|  |    Slurm REST Client  |  |
+|  +-----------------------+  |
+|  |  Authentication      |  |
+|  +-----------------------+  |
++--------------+--------------+
+               |
+               | HTTP / REST API
+               |
++--------------v--------------+
+|          slurmrestd         |
+|                             |
+|        Slurm REST API       |
++--------------+--------------+
+               |
+               v
++-----------------------------+
+|         HPC Cluster         |
+|                             |
+|  Nodes / Jobs / Partitions  |
+|  Resources / Licenses       |
++-----------------------------+
 ```
 
 ---
@@ -69,33 +84,41 @@ By implementing the Model Context Protocol (MCP), the server allows compatible A
 
 - **Written in Rust:** Built with Rust for performance, reliability, and memory safety.
 - **Model Context Protocol:** Exposes Slurm functionality through the MCP standard.
+- **Multiple Transports:** Supports STDIO and Streamable HTTP communication.
 - **Slurm REST API Integration:** Communicates with Slurm through `slurmrestd`.
+- **Remote MCP Access:** Allows AI clients to connect to a centralized MCP server.
+- **Token Authentication:** Protects remote MCP connections using Bearer token authentication.
+- **Parallelized Operations:** Executes independent operations concurrently to improve efficiency.
 - **Structured Data:** Returns structured information that AI assistants can interpret.
 - **HPC Oriented:** Designed specifically for environments running Slurm.
-- **Read-oriented Architecture:** Focuses on cluster visibility and monitoring rather than executing administrative operations.
-
-## 🛠️ Planned MCP Tools
-
-The project is being developed around the following capabilities:
-
-| Tool | Description |
-|---|---|
-| `get_cluster_info` | Retrieve general cluster information. |
-| `list_nodes` | List compute nodes. |
-| `get_node_status` | Retrieve node status and information. |
-| `list_jobs` | Retrieve jobs submitted to Slurm. |
-| `get_job_info` | Retrieve detailed information about a specific job. |
-| `get_job_history` | Retrieve historical job information. |
-| `list_partitions` | List available Slurm partitions. |
-| `get_cluster_resources` | Retrieve cluster resource information. |
-
-*Note: The toolset is under active development. Not all capabilities listed above are implemented yet.*
+- **Read-oriented Architecture:** Focuses on cluster visibility, monitoring, and information retrieval rather than executing administrative operations.
 
 ---
 
-## 🧠 Example Use Cases
+## 🛠️ Available MCP Tools
 
-The project aims to enable interactions such as:
+Rust Slurm MCP provides tools for retrieving information about Slurm clusters.
+
+| Tool | Description |
+|---|---|
+| `get_cluster_health` | Retrieve an overview of cluster health and resource status. |
+| `get_jobs` | Retrieve jobs with filters such as state, partition, and user. |
+| `get_job` | Retrieve detailed information about a specific job. |
+| `get_nodes` | Retrieve information about cluster nodes. |
+| `get_node` | Retrieve detailed information about a specific node. |
+| `get_partitions` | Retrieve available Slurm partitions. |
+| `get_licenses` | Retrieve Slurm license information. |
+| `get_diag` | Retrieve Slurm controller diagnostic information. |
+
+These tools allow AI assistants to query cluster information through structured MCP requests.
+
+### Example interactions
+
+**Cluster Monitoring**
+
+> Give me an overview of the cluster health.
+
+> How many compute nodes are currently available?
 
 **Job Monitoring**
 
@@ -115,21 +138,19 @@ The project aims to enable interactions such as:
 
 > What partitions are available in this cluster?
 
-> Which partitions are currently accepting jobs?
+**License Monitoring**
 
-**Cluster Resources**
+> Show me the licenses currently configured in Slurm.
 
-> Give me an overview of the cluster resources.
-
-> How many compute nodes are available?
-
-These examples illustrate the intended interaction model as the corresponding MCP tools become available.
+The AI assistant interprets the request and invokes the appropriate MCP tools to retrieve information from the cluster.
 
 ---
 
 ## 🔐 Authentication
 
-Rust Slurm MCP integrates with the Slurm REST API authentication mechanism.
+Rust Slurm MCP uses two separate authentication mechanisms.
+
+### 1. Slurm REST API Authentication
 
 Communication with `slurmrestd` uses the Slurm authentication headers:
 
@@ -138,44 +159,86 @@ X-SLURM-USER-NAME: username
 X-SLURM-USER-TOKEN: token
 ```
 
+The credentials are configured through environment variables:
+
+```env
+SLURM_API_URL=http://localhost:6820
+SLURM_USER=your_slurm_user
+SLURM_TOKEN=your_slurm_token
+```
+
 The Slurm REST API must be configured and accessible to the MCP server.
 
-For production environments, use an appropriately restricted Slurm account and follow your organization's credential-management policies.
+### 2. MCP Server Authentication
+
+When using Streamable HTTP, Rust Slurm MCP supports an additional authentication layer based on Bearer tokens.
+
+Clients must provide the following HTTP header:
+
+```http
+Authorization: Bearer YOUR_MCP_SERVER_TOKEN
+```
+
+Configure the token through the environment variable:
+
+```env
+MCP_SERVER_TOKEN=your_secure_mcp_token
+```
+
+This mechanism restricts access to the MCP endpoint to clients possessing the configured token.
+
+**Security recommendations:**
+
+- Use a strong, randomly generated authentication token.
+- Never commit `.env` files to version control.
+- Restrict access to configuration files.
+- Use HTTPS when exposing the HTTP endpoint outside a trusted network.
+- Use appropriately restricted Slurm accounts and follow your organization's credential-management policies.
 
 ---
 
 ## 📦 Installation
 
-Rust Slurm MCP is distributed as a precompiled executable binary.
+Rust Slurm MCP is distributed as precompiled executable binaries.
 
 You do not need Rust or Cargo installed to run the server.
 
-Download the appropriate binary for your operating system and architecture from the project's GitHub Releases.
-
-**Available distributions:**
+### Available distributions
 
 | Platform | Architecture | Status |
 |---|---|---|
-| Linux | x86_64 | Planned |
-| Linux | aarch64 | Planned |
+| Linux | x86_64 | Available |
+| Linux | aarch64 (ARM64) | Available |
 
 ### Download
 
-Visit the latest release:
+Visit the project's GitHub Releases:
 
-https://github.com/ptarcode/slurm_mcp/releases
+**https://github.com/ptarcode/rust_slurm_mcp/releases**
 
-Extract the downloaded archive and make the binary executable:
+Download the appropriate archive for your Linux architecture.
+
+Extract the downloaded archive:
+
+```bash
+tar -xzf slurm-mcp-v1.1.1-linux-x86_64.tar.gz
+```
+
+Make the binary executable:
 
 ```bash
 chmod +x slurm-mcp
 ```
 
+The executable can now be configured and started.
+
+---
+
 ## ⚙️ Configuration
 
 The MCP server requires access to a running Slurm REST API (`slurmrestd`).
 
-Configuration is managed through a `.env` file located in the same directory as the executable binary.
+Configuration is managed through a `.env` file located in the same directory as the executable.
 
 ### Environment Configuration
 
@@ -188,27 +251,78 @@ touch .env
 Add the following configuration:
 
 ```env
+# Slurm REST API
 SLURM_API_URL=http://localhost:6820
 SLURM_USER=your_slurm_user
 SLURM_TOKEN=your_slurm_token
+
+# MCP Server Authentication
+MCP_SERVER_TOKEN=your_secure_mcp_token
 ```
 
 Replace the example values with your Slurm REST API endpoint and authentication credentials.
 
 **Important:**
+
 - Keep the `.env` file in the same directory as the executable.
 - Do not commit your `.env` file to version control.
-- Protect your authentication token and restrict access to the configuration file.
+- Protect your authentication tokens and restrict access to the configuration file.
+- The MCP server token is required for authenticated Streamable HTTP connections.
 
-*Adjust the configuration variables according to the actual environment variables supported by the application.*
+---
 
-## 🤖 DeepSeek Integration
+## 🔌 MCP Transports
 
-Rust Slurm MCP can be integrated with DeepSeek-compatible MCP clients using the `stdio` transport.
+Rust Slurm MCP supports two transport modes.
 
-The following example demonstrates how to configure the Rust Slurm MCP server using the DeepSeek MCP client (`@deepseek-ai/dsh-mcp-client`).
+### STDIO Transport
 
-### MCP Client Configuration
+STDIO is intended for local integrations where the AI application launches the MCP server as a subprocess.
+
+Example:
+
+```bash
+./slurm-mcp
+```
+
+The MCP client communicates with the server through standard input and output.
+
+This transport is suitable for local installations and desktop AI applications.
+
+### Streamable HTTP Transport
+
+Streamable HTTP allows the MCP server to run as an independent service, accessible through an HTTP endpoint.
+
+The default deployment used by the project exposes the MCP endpoint at:
+
+```text
+http://SERVER_ADDRESS:8000/mcp
+```
+
+Clients connect using the Streamable HTTP transport and authenticate through the HTTP Authorization header.
+
+Example:
+
+```http
+POST /mcp HTTP/1.1
+Host: SERVER_ADDRESS:8000
+Authorization: Bearer YOUR_MCP_SERVER_TOKEN
+Content-Type: application/json
+```
+
+This architecture allows multiple compatible AI applications to connect to the same centralized Slurm MCP service.
+
+For production deployments, HTTPS through a reverse proxy such as Nginx is recommended.
+
+---
+
+## 🤖 DeepSeek / Harness Desktop Integration
+
+Rust Slurm MCP can be integrated with DeepSeek-compatible MCP clients, including Harness Desktop.
+
+Harness supports both local STDIO servers and remote Streamable HTTP servers.
+
+### Option 1: Local STDIO Integration
 
 Add the following configuration to your MCP client:
 
@@ -218,45 +332,56 @@ Add the following configuration to your MCP client:
   config:
     serverName: slurm
     transport: stdio
-    command: /home/ubuntu/software/slurm-mcp
+    command: /path/to/slurm-mcp
     env: {}
     toolCallTimeoutMs: 60000
 ```
 
-**Configuration parameters:**
+Replace `/path/to/slurm-mcp` with the absolute path to your executable.
 
-| Parameter | Description |
-|---|---|
-| `id` | Unique identifier for the MCP integration. |
-| `name` | DeepSeek MCP client package. |
-| `serverName` | Name assigned to the Slurm MCP server. |
-| `transport` | Communication protocol (`stdio`). |
-| `command` | Absolute path to the compiled Rust Slurm MCP executable. |
-| `env` | Environment variables required by the MCP server. |
-| `toolCallTimeoutMs` | Maximum execution time for MCP tool calls (60 seconds). |
+Make sure the `.env` file is accessible in the executable's working directory.
 
-**Important:**
+### Option 2: Remote Streamable HTTP Integration
 
-- Replace the `command` path with the actual location of your compiled executable.
-- Ensure the executable has execution permissions.
-- Configure the required Slurm API environment variables according to your installation.
-- The MCP client must be able to execute the server process.
+For remote deployments, configure the MCP client to connect to the HTTP endpoint:
 
-Once configured, DeepSeek can discover the tools exposed by Rust Slurm MCP and use them to retrieve information from the Slurm cluster.
+```yaml
+- id: mcp-slurm
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: slurm
+    transport: streamable-http
+    url: http://SERVER_ADDRESS:8000/mcp
+    headers:
+      Authorization: !!js '`Bearer ${process.env.MCP_SERVER_TOKEN}`'
+    toolCallTimeoutMs: 60000
+```
 
-The server communicates with compatible MCP clients using its configured transport.
+Set the authentication token in the Harness environment file:
+
+```env
+MCP_SERVER_TOKEN=your_secure_mcp_token
+```
+
+For Harness Desktop, the environment file is located at:
+
+```text
+~/.dsh/.env
+```
+
+Replace `SERVER_ADDRESS` with the address of your MCP server.
+
+Once configured, Harness can connect to Rust Slurm MCP, discover its available tools, and interact with the Slurm cluster.
+
+---
 
 ## 🤖 Claude Desktop Integration
 
-Rust Slurm MCP can be integrated with [Claude Desktop](https://claude.com/download) using the Model Context Protocol (MCP) and the `stdio` transport.
-
-This integration allows Claude to communicate directly with your Slurm cluster through the tools exposed by Rust Slurm MCP.
+Rust Slurm MCP can be integrated with [Claude Desktop](https://claude.com/download) using the Model Context Protocol and STDIO transport.
 
 ### 1. Locate the MCP Configuration File
 
 Claude Desktop uses a JSON configuration file to register local MCP servers.
-
-Configuration file locations:
 
 | Operating System | Configuration Path |
 |---|---|
@@ -266,7 +391,7 @@ Configuration file locations:
 
 ### 2. Configure the MCP Server
 
-Open `claude_desktop_config.json` and add the following configuration:
+Open `claude_desktop_config.json` and add:
 
 ```json
 {
@@ -284,29 +409,9 @@ Open `claude_desktop_config.json` and add the following configuration:
 }
 ```
 
-Replace `/path/to/slurm-mcp` with the absolute path to your compiled executable.
-
-**Example:**
-
-```json
-{
-  "mcpServers": {
-    "slurm": {
-      "command": "/home/ubuntu/software/slurm-mcp",
-      "args": [],
-      "env": {
-        "SLURM_API_URL": "http://localhost:6820",
-        "SLURM_USER": "your_slurm_user",
-        "SLURM_TOKEN": "your_slurm_token"
-      }
-    }
-  }
-}
-```
+Replace `/path/to/slurm-mcp` with the absolute path to your executable.
 
 ### 3. Set Executable Permissions
-
-Make sure the executable has permission to run:
 
 ```bash
 chmod +x /path/to/slurm-mcp
@@ -323,46 +428,45 @@ After saving the configuration:
 
 ### 5. Test the Integration
 
-Once connected, Claude can discover and use the tools provided by Rust Slurm MCP.
-
 Try asking Claude:
 
-**Job Monitoring**
+> Give me an overview of the cluster health.
 
-> Show me all running jobs in the cluster.
+> Show me all running jobs.
 
-> How many jobs are currently pending?
-
-**Node Monitoring**
-
-> Show me the status of all compute nodes.
-
-**Partition Information**
+> Which compute nodes are currently unavailable?
 
 > List all available Slurm partitions.
 
-**Cluster Resources**
+Claude will discover and invoke the corresponding Rust Slurm MCP tools.
 
-> Give me an overview of the cluster resources.
+For additional information, visit the [Model Context Protocol documentation](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
 
-### Important Notes
-
-- Rust and Cargo are not required to run the compiled executable.
-- The MCP server must be able to communicate with the Slurm REST API (`slurmrestd`).
-- Ensure the configured environment variables match those supported by the application.
-- Keep authentication credentials secure and never commit them to version control.
-- The executable must be accessible by the Claude Desktop process.
-
-For more information, visit the [Model Context Protocol documentation](https://modelcontextprotocol.io/docs/develop/connect-local-servers).
+---
 
 ## 📋 Requirements
 
-- Linux operating system (depending on the released binary).
+- Linux operating system.
 - Accessible Slurm REST API (`slurmrestd`).
 - Valid Slurm authentication credentials.
 - Compatible MCP client.
+- Network connectivity between the MCP server and Slurm REST API.
+
+For Streamable HTTP deployments, clients must also provide the configured MCP authentication token.
 
 Rust and Cargo are not required on the target machine.
+
+---
+
+## 🔒 Checksums
+
+Release archives include a `SHA256SUMS` file to verify file integrity.
+
+Verify downloaded archives using:
+
+```bash
+sha256sum -c SHA256SUMS
+```
 
 ---
 
@@ -379,32 +483,44 @@ Potential applications include:
 - Natural language interfaces for Slurm.
 - Research infrastructure observability.
 - Integration with AI agents and automation platforms.
+- Centralized MCP services for HPC environments.
 
 The project is also an exploration of the Rust ecosystem, asynchronous programming, MCP architecture, and modern approaches to HPC infrastructure management.
 
 ---
 
-## Versioning
+## 📌 Versioning
+
+Current version: **1.1.1**
 
 This project follows Semantic Versioning.
 
-Release versions are available on the [Releases page](https://github.com/ptarcode/rust_slurm_mcp/releases).
+All releases are available on the GitHub Releases page:
 
-## License
+https://github.com/ptarcode/rust_slurm_mcp/releases
 
-Rust GPU SMI is proprietary software.
+---
 
-Free usage is permitted under the terms of the
-[Proprietary Software License](LICENSE).
+## 📄 License
+
+Rust Slurm MCP is proprietary software.
+
+Free usage is permitted under the terms of the [Proprietary Software License](LICENSE).
 
 Redistribution, modification, and resale are prohibited.
 
-## Feedback and Contributions
+---
+
+## 🐛 Feedback and Issues
 
 Found a bug or have a suggestion?
 
-Please open an issue in the GitHub repository.
+Please open an issue in the GitHub repository:
+
+https://github.com/ptarcode/rust_slurm_mcp/issues
 
 ---
 
 **Developed with Rust.**
+
+**Rust Slurm MCP — Bringing AI-powered interaction to HPC infrastructure.**
