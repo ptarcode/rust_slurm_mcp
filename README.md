@@ -258,6 +258,10 @@ SLURM_TOKEN=your_slurm_token
 
 # MCP Server Authentication
 MCP_SERVER_TOKEN=your_secure_mcp_token
+
+# Allowed HTTP Hosts
+MCP_ALLOWED_HOSTS=localhost,127.0.0.1,SEU_IP_PUBLICO:8000,seu-dominio.com
+
 ```
 
 Replace the example values with your Slurm REST API endpoint and authentication credentials.
