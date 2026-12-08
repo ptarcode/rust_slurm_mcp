@@ -8,7 +8,7 @@ Rust Slurm MCP is an MCP server developed in Rust that connects AI assistants an
 
 Through the Slurm REST API (`slurmrestd`), the project provides a standardized interface for AI applications to interact with cluster information, monitor workloads, and understand computing resources.
 
-The goal is to make HPC infrastructure more accessible through natural language interfaces, enabling AI assistants to retrieve and interpret information about jobs, nodes, partitions, licenses, and cluster health.
+The goal is to make HPC infrastructure more accessible through natural language interfaces. AI assistants can retrieve and interpret information about jobs, nodes, partitions, licenses, and cluster health using MCP Tools, while MCP Skills provide specialized instructions and workflows that help agents understand how and when to use those tools.
 
 ---
 
@@ -18,7 +18,7 @@ Managing HPC environments often requires specialized knowledge of Linux, Slurm c
 
 Rust Slurm MCP introduces a bridge between traditional HPC administration and AI-powered tools.
 
-By implementing the Model Context Protocol (MCP), the server allows compatible AI applications to communicate with Slurm through structured tools rather than executing shell commands directly on the cluster.
+By implementing the Model Context Protocol (MCP), the server allows compatible AI applications to communicate with Slurm through structured tools rather than executing shell commands directly on the cluster. It also exposes specialized Skills, giving AI agents reusable domain knowledge and task-oriented instructions for working with Slurm environments.
 
 The server supports two communication transports:
 
@@ -55,6 +55,8 @@ The server supports two communication transports:
 |  +-----------------------+  |
 |  |      MCP Tools        |  |
 |  +-----------------------+  |
+|  |      MCP Skills       |  |
+|  +-----------------------+  |
 |  |    Slurm REST Client  |  |
 |  +-----------------------+  |
 |  |  Authentication      |  |
@@ -84,6 +86,9 @@ The server supports two communication transports:
 
 - **Written in Rust:** Built with Rust for performance, reliability, and memory safety.
 - **Model Context Protocol:** Exposes Slurm functionality through the MCP standard.
+- **MCP Skills:** Provides specialized instructions and reusable knowledge for AI agents working with Slurm.
+- **Skill Discovery and Retrieval:** Makes available Skills discoverable and their `SKILL.md` instructions retrievable through the MCP Skills interface.
+- **Tool and Skill Integration:** Combines executable MCP Tools with contextual guidance so agents can select and use cluster operations more effectively.
 - **Multiple Transports:** Supports STDIO and Streamable HTTP communication.
 - **Slurm REST API Integration:** Communicates with Slurm through `slurmrestd`.
 - **Remote MCP Access:** Allows AI clients to connect to a centralized MCP server.
@@ -110,7 +115,7 @@ Rust Slurm MCP provides tools for retrieving information about Slurm clusters.
 | `get_licenses` | Retrieve Slurm license information. |
 | `get_diag` | Retrieve Slurm controller diagnostic information. |
 
-These tools allow AI assistants to query cluster information through structured MCP requests.
+These tools allow AI assistants to query cluster information through structured MCP requests. MCP Skills complement these operations with reusable instructions and Slurm-specific workflows.
 
 ### Example interactions
 
@@ -143,6 +148,65 @@ These tools allow AI assistants to query cluster information through structured 
 > Show me the licenses currently configured in Slurm.
 
 The AI assistant interprets the request and invokes the appropriate MCP tools to retrieve information from the cluster.
+
+---
+
+## 🧠 MCP Skills
+
+Rust Slurm MCP supports MCP Skills in addition to its existing MCP Tools.
+
+While Tools provide executable operations for retrieving information from Slurm, Skills provide the agent with specialized instructions, domain knowledge, and task-oriented workflows. Together, they help AI assistants understand the available capabilities and apply them appropriately when interacting with an HPC cluster.
+
+### Tools vs. Skills
+
+| Capability | Purpose |
+|---|---|
+| **MCP Tools** | Execute structured operations, such as retrieving jobs, nodes, partitions, licenses, and cluster diagnostics. |
+| **MCP Skills** | Provide reusable instructions and domain-specific guidance that help an AI agent plan and perform Slurm-related tasks. |
+
+Skills do not replace Tools. They complement them: a Skill can explain the steps and considerations for a task, while the agent uses the relevant MCP Tools to obtain live information from the cluster.
+
+### Skill organization
+
+Skills are organized as directories containing a `SKILL.md` file. For example:
+
+```text
+skills/
+├── cluster-monitoring/
+│   └── SKILL.md
+├── job-management/
+│   └── SKILL.md
+├── node-diagnostics/
+│   └── SKILL.md
+└── partition-management/
+    └── SKILL.md
+```
+
+Each Skill directory contains the instructions associated with that capability. The directory names and topics above are illustrative; deployments can organize Skills according to their operational procedures.
+
+### Skill discovery and retrieval
+
+The server uses the RMCP Skill Catalog implementation to expose the Skills available in its configured Skills directory. Compatible MCP clients can discover the available Skills and retrieve their `SKILL.md` content through the MCP Skills interface.
+
+At a high level, the interaction works as follows:
+
+1. The MCP client discovers the Skills exposed by Rust Slurm MCP.
+2. The AI agent retrieves the instructions relevant to the user's request.
+3. The agent interprets the Skill and determines which Slurm operations are needed.
+4. The agent invokes the corresponding MCP Tools.
+5. The agent uses the returned cluster data to formulate its response.
+
+The Skills catalog and the MCP Tools are provided by the same Rust Slurm MCP server. Skills are therefore available through the configured MCP connection; they are not a separate Slurm REST API service.
+
+**Client compatibility:** Skills discovery and retrieval require an MCP client that supports the MCP Skills interface. MCP clients that only support Tools can continue using the existing Slurm Tools, but will not automatically consume the Skill instructions.
+
+### Example use cases
+
+- **Cluster monitoring:** Guide an agent through checking node availability, job states, and overall cluster health.
+- **Job analysis:** Provide instructions for interpreting pending and running jobs and their scheduling context.
+- **Node diagnostics:** Guide the agent in examining node states and identifying relevant diagnostic information.
+- **Partition guidance:** Explain how to inspect partitions and interpret their configuration and availability.
+
 
 ---
 
@@ -222,7 +286,7 @@ Download the appropriate archive for your Linux architecture.
 Extract the downloaded archive:
 
 ```bash
-tar -xzf slurm-mcp-v1.1.1-linux-x86_64.tar.gz
+tar -xzf slurm-mcp-v1.2.3-linux-x86_64.tar.gz
 ```
 
 Make the binary executable:
@@ -376,7 +440,7 @@ For Harness Desktop, the environment file is located at:
 
 Replace `SERVER_ADDRESS` with the address of your MCP server.
 
-Once configured, Harness can connect to Rust Slurm MCP, discover its available tools, and interact with the Slurm cluster.
+Once configured, Harness can connect to Rust Slurm MCP and discover its available MCP capabilities. It can invoke the Slurm Tools; when the client version supports the MCP Skills interface, it can also discover and retrieve the server's Skills to use their instructions alongside those Tools.
 
 ---
 
@@ -455,6 +519,7 @@ For additional information, visit the [Model Context Protocol documentation](htt
 - Accessible Slurm REST API (`slurmrestd`).
 - Valid Slurm authentication credentials.
 - Compatible MCP client.
+- An MCP client with Skills support to discover and retrieve the server-provided Skill instructions.
 - Network connectivity between the MCP server and Slurm REST API.
 
 For Streamable HTTP deployments, clients must also provide the configured MCP authentication token.
@@ -496,7 +561,7 @@ The project is also an exploration of the Rust ecosystem, asynchronous programmi
 
 ## 📌 Versioning
 
-Current version: **1.1.1**
+Current version: **1.2.3**
 
 This project follows Semantic Versioning.
 
